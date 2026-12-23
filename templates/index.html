@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Подготовка к ЕГЭ — Тренажер</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div>
+        <h1>Тренажер подготовки к ЕГЭ</h1>
+        <p style="opacity: 0.9; margin: 6px 0 18px;">Математика (профиль) • Информатика • Русский язык</p>
+        <button class="btn btn-light" onclick="openChart()">Показать график прогресса (matplotlib)</button>
+      </div>
+      <div class="countdown-box">
+        <span class="countdown-number" id="days-left">—</span>
+        <span>дней до ЕГЭ</span>
+      </div>
+    </header>
+
+    <div class="progress-summary">
+      <strong id="progress-text">Пройдено уроков: 0 из 0</strong>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterLessons('all', this)">Все уроки (73)</button>
+      <button class="filter-btn" onclick="filterLessons('math', this)">Математика (19)</button>
+      <button class="filter-btn" onclick="filterLessons('inf', this)">Информатика (27)</button>
+      <button class="filter-btn" onclick="filterLessons('rus', this)">Русский язык (27)</button>
+    </div>
+
+    <div class="grid" id="lessons-grid"></div>
+  </div>
+
+  <div class="modal" id="chart-modal" onclick="if(event.target===this) closeChart()">
+    <div class="modal-content">
+      <h2>Статистика выполнения тем</h2>
+      <img id="chart-img" src="" alt="График прогресса">
+      <br>
+      <button class="btn" onclick="closeChart()">Закрыть</button>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-links">
+      <a href="https://fipi.ru" target="_blank">ФИПИ (Открытый банк заданий)</a>
+      <a href="https://sdamgia.ru" target="_blank">РЕШУ ЕГЭ</a>
+      <a href="https://4ege.ru" target="_blank">4ЕГЭ</a>
+    </div>
+    <p>Индивидуальный проект по подготовке к ЕГЭ</p>
+  </footer>
+
+  <script>
+    let allLessons = [];
+
+    async function loadMain() {
+      const res = await fetch('/api/main');
+      const data = await res.json();
+      document.getElementById('days-left').textContent = data.days_left;
+      allLessons = data.all_lessons;
+
+      const doneCount = allLessons.filter(l => l.status === 'completed').length;
+      const totalCount = allLessons.length;
+      const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+
+      document.getElementById('progress-text').textContent = `Пройдено уроков: ${doneCount} из ${totalCount} (${pct}%)`;
+      document.getElementById('progress-fill').style.width = pct + '%';
+
+      renderLessons(allLessons);
+    }
+
+    function renderLessons(lessons) {
+      const grid = document.getElementById('lessons-grid');
+      grid.innerHTML = lessons.map(lesson => {
+        const isDone = lesson.status === 'completed';
+        return `
+          <div class="card ${isDone ? 'card-done' : ''}">
+            <div>
+              <span class="badge ${isDone ? 'done' : ''}">
+                ${lesson.subject_name} • Задание №${lesson.task_number} ${isDone ? '✓' : ''}
+              </span>
+              <h3>${lesson.title}</h3>
+            </div>
+            <a href="/lesson/${lesson.id}" class="btn">Открыть урок</a>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterLessons(subject, btn) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (subject === 'all') renderLessons(allLessons);
+      else renderLessons(allLessons.filter(l => l.subject === subject));
+    }
+
+    function openChart() {
+      document.getElementById('chart-img').src = '/api/chart?t=' + Date.now();
+      document.getElementById('chart-modal').classList.add('open');
+    }
+
+    function closeChart() {
+      document.getElementById('chart-modal').classList.remove('open');
+    }
+
+    loadMain();
+  </script>
+</body>
+</html>

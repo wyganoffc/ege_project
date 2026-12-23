@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Урок ЕГЭ</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <a href="/" class="btn btn-light" style="border: 1px solid #cbd5e1;">← На главную</a>
+      <button id="toggle-btn" class="btn" onclick="toggleStatus()">Отметить пройденным</button>
+    </div>
+
+    <div class="theory-box">
+      <span class="badge" id="lesson-badge">Загрузка...</span>
+      <h1 id="lesson-title" style="margin-bottom: 14px;"></h1>
+      <h3 style="color: #334155;">Теоретическая справка</h3>
+      <p id="lesson-theory" style="margin-top: 8px; white-space: pre-line;"></p>
+    </div>
+
+    <div class="task-box">
+      <h3 style="margin-bottom: 16px;">Практические задания (2 задачи)</h3>
+      <div id="tasks-container"></div>
+      <button class="btn" style="margin-top: 18px;" onclick="checkAnswers()">Проверить ответы</button>
+    </div>
+
+    <div class="lesson-nav">
+      <a id="prev-link" href="#" class="btn btn-light" style="display:none; border: 1px solid #cbd5e1;">← Предыдущий урок</a>
+      <a id="next-link" href="#" class="btn" style="display:none; margin-left: auto;">Следующий урок →</a>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-links">
+      <a href="https://fipi.ru" target="_blank">ФИПИ (Открытый банк заданий)</a>
+      <a href="https://sdamgia.ru" target="_blank">РЕШУ ЕГЭ</a>
+      <a href="https://4ege.ru" target="_blank">4ЕГЭ</a>
+    </div>
+    <p>Индивидуальный проект по подготовке к ЕГЭ</p>
+  </footer>
+
+  <script>
+    const lessonId = window.location.pathname.split('/').pop();
+
+    async function loadLesson() {
+      const [lessonRes, mainRes] = await Promise.all([
+        fetch(`/api/lesson/${lessonId}`),
+        fetch('/api/main')
+      ]);
+
+      const data = await lessonRes.json();
+      const mainData = await mainRes.json();
+      const lesson = data.lesson;
+
+      document.title = `Задание №${lesson.task_number} — ${lesson.subject_name}`;
+      document.getElementById('lesson-badge').textContent = `${lesson.subject_name} • Задание №${lesson.task_number}`;
+      document.getElementById('lesson-title').textContent = lesson.title;
+      document.getElementById('lesson-theory').textContent = lesson.theory;
+      updateToggleBtn(data.is_completed);
+
+      const container = document.getElementById('tasks-container');
+      container.innerHTML = lesson.tasks.map((task, idx) => `
+        <div class="task-item">
+          <p><strong>Задание ${idx + 1}.</strong> ${task}</p>
+          <input type="text" class="task-input" id="ans-${idx}" placeholder="Введите ответ...">
+          <span class="status-msg" id="msg-${idx}"></span>
+        </div>
+      `).join('');
+
+      // Навигация к предыдущему и следующему уроку по списку all_lessons
+      const list = mainData.all_lessons;
+      const currentIndex = list.findIndex(item => item.id === lessonId);
+
+      if (currentIndex > 0) {
+        const prev = document.getElementById('prev-link');
+        prev.href = `/lesson/${list[currentIndex - 1].id}`;
+        prev.textContent = `← ${list[currentIndex - 1].subject_name} (№${list[currentIndex - 1].task_number})`;
+        prev.style.display = 'inline-block';
+      }
+      if (currentIndex !== -1 && currentIndex < list.length - 1) {
+        const next = document.getElementById('next-link');
+        next.href = `/lesson/${list[currentIndex + 1].id}`;
+        next.textContent = `${list[currentIndex + 1].subject_name} (№${list[currentIndex + 1].task_number}) →`;
+        next.style.display = 'inline-block';
+      }
+    }
+
+    async function checkAnswers() {
+      const inputs = document.querySelectorAll('.task-input');
+      const userAnswers = Array.from(inputs).map(inp => inp.value);
+
+      const res = await fetch('/api/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lesson_id: lessonId, answers: userAnswers })
+      });
+      const data = await res.json();
+
+      data.result.forEach((isRight, idx) => {
+        const input = document.getElementById(`ans-${idx}`);
+        const msg = document.getElementById(`msg-${idx}`);
+        input.classList.remove('correct', 'wrong');
+        if (isRight) {
+          input.classList.add('correct');
+          msg.textContent = 'Верно!';
+          msg.style.color = 'var(--success)';
+        } else {
+          input.classList.add('wrong');
+          msg.textContent = 'Неверно, попробуй еще раз';
+          msg.style.color = 'var(--error)';
+        }
+      });
+    }
+
+    async function toggleStatus() {
+      await fetch(`/api/toggle/${lessonId}`, { method: 'POST' });
+      const res = await fetch(`/api/lesson/${lessonId}`);
+      const data = await res.json();
+      updateToggleBtn(data.is_completed);
+    }
+
+    function updateToggleBtn(isCompleted) {
+      const btn = document.getElementById('toggle-btn');
+      if (isCompleted) {
+        btn.textContent = 'Пройдено ✓ (нажми, чтобы снять)';
+        btn.classList.add('btn-success');
+      } else {
+        btn.textContent = 'Отметить урок пройденным';
+        btn.classList.remove('btn-success');
+      }
+    }
+
+    loadLesson();
+  </script>
+</body>
+</html>
